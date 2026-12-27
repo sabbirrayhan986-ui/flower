@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASCII Rose Bouquet</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #070406;
+      color: #f6dbe7;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .frame {
+      width: min(100vw, 450px);
+      height: min(100vh, 800px);
+      display: flex;
+      flex-direction: column;
+      border: 1px solid #2b1a23;
+      background: #0a0408;
+      overflow: hidden;
+    }
+    .top {
+      position: relative;
+      height: 68%;
+      background: radial-gradient(circle at 50% 45%, #240b18 0%, #0a0408 72%);
+      overflow: hidden;
+    }
+    canvas { width: 100%; height: 100%; display: block; }
+    .tag {
+      position: absolute;
+      right: 18px;
+      bottom: 58px;
+      padding: 4px 10px;
+      font-size: 12px;
+      background: rgba(20, 16, 20, 0.9);
+      border: 1px solid rgba(255, 210, 230, 0.45);
+      color: #fcebf2;
+      border-radius: 4px;
+    }
+    .caption {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 18px;
+      text-align: center;
+      font-size: 15px;
+      letter-spacing: 0.4px;
+      color: #ffe8f2;
+      text-shadow: 0 0 12px rgba(255, 110, 170, 0.45);
+    }
+    .divider { height: 2px; background: #36222c; }
+    .bottom {
+      height: 32%;
+      background: #070709;
+      padding: 10px 12px;
+      overflow: hidden;
+      font-size: 11px;
+      line-height: 1.45;
+      color: #b7b3be;
+      white-space: pre;
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <div class="top">
+      <canvas id="scene"></canvas>
+      <div class="tag" id="tag">For you</div>
+      <div class="caption" id="caption"></div>
+    </div>
+    <div class="divider"></div>
+    <div class="bottom" id="codeView"></div>
+  </div>
+
+  <script id="sourceCode" type="text/plain">
+const CONFIG = {
+  recipient: "For you",
+  opening: "Real flowers die. These don't.",
+  closing: "Yours, forever.",
+  theme: "pink",
+  aspectRatio: "9:16",
+  splitTop: 0.68,
+  camZ: 185,
+  focal: 920
+};
+
+function buildRose(center, scale, seed) {
+  // Parametric 3D petals + stem + leaves
+  // Depth-sorted ASCII/dot-matrix projection
+}
+  </script>
+
+  <script>
+    const CONFIG = {
+      recipient: "For you",
+      opening: "Real flowers die. These don't.",
+      closing: "Yours, forever.",
+      charset: " .:-=+*#%@",
+      camZ: 185,
+      focal: 920
+    };
+
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+    const captionEl = document.getElementById("caption");
+    const codeEl = document.getElementById("codeView");
+    document.getElementById("tag").textContent = CONFIG.recipient;
+
+    const rawCode = document.getElementById("sourceCode").textContent.trim().split("\n");
+    const points = [];
+
+    function addRose(cx, cy, cz, scale) {
+      for (let u = 0; u <= 1; u += 0.055) {
+        for (let v = 0; v < Math.PI * 2; v += 0.16) {
+          const r = scale * (7 + 30 * Math.pow(u, 0.85)) * (0.72 + 0.28 * Math.cos(5.5 * v - u * 4.2));
+          const x = cx + r * Math.cos(v);
+          const z = cz + r * Math.sin(v);
+          const y = cy - scale * (24 * Math.pow(1 - u, 1.35) - 12 * Math.sin(u * Math.PI) * (0.5 + 0.5 * Math.cos(3 * v)));
+          const col = u > 0.86 ? [255, 195, 224] : [165 + u * 80, 32 + u * 110, 95 + u * 95];
+          points.push({ x, y, z, col });
+        }
+      }
+      for (let t = 0; t <= 1; t += 0.08) {
+        points.push({ x: cx, y: cy + t * scale * 56, z: cz, col: [52, 116, 78] });
+      }
+    }
+
+    [
+      [0, -24, 0, 1.02],
+      [-24, -14, -10, 0.86],
+      [25, -13, -8, 0.84],
+      [-17, -4, 17, 0.8],
+      [19, -3, 16, 0.82]
+    ].forEach(args => addRose(...args));
+
+    const petals = Array.from({ length: 36 }, (_, i) => ({
+      x: (Math.random() - 0.5) * 180,
+      y: (Math.random() - 0.5) * 150,
+      z: (Math.random() - 0.5) * 70,
+      phase: i * 0.7
+    }));
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function typeText(text, p) {
+      return text.slice(0, Math.max(0, Math.floor(text.length * Math.min(1, p))));
+    }
+
+    const start = performance.now();
+    function frame(now) {
+      const t = (now - start) / 1000;
+      const loopP = (t % 15) / 15;
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+
+      ctx.clearRect(0, 0, w, h);
+
+      const yaw = 0.45 * Math.sin(t * 0.55) + loopP * 0.8;
+      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+      const cellW = 8, cellH = 11;
+      const grid = new Map();
+
+      for (const p of points) {
+        const rx = p.x * cosY + p.z * sinY;
+        const rz = -p.x * sinY + p.z * cosY;
+        const zCam = rz + CONFIG.camZ;
+        if (zCam <= 12) continue;
+        const sx = (rx * CONFIG.focal) / zCam + w * 0.5;
+        const sy = (p.y * CONFIG.focal) / zCam + h * 0.56;
+        const gx = Math.floor(sx / cellW);
+        const gy = Math.floor(sy / cellH);
+        const key = gx + "," + gy;
+        const prev = grid.get(key);
+        if (!prev || zCam < prev.z) grid.set(key, { z: zCam, col: p.col, gx, gy });
+      }
+
+      ctx.font = "11px ui-monospace, Menlo, Consolas, monospace";
+      ctx.textBaseline = "top";
+      const ordered = [...grid.values()].sort((a, b) => b.z - a.z);
+      for (const cell of ordered) {
+        const lum = Math.min(1, (cell.col[0] + cell.col[1] + cell.col[2]) / (3 * 255));
+        const ch = CONFIG.charset[Math.floor(lum * (CONFIG.charset.length - 1))];
+        ctx.fillStyle = `rgb(${cell.col[0]|0},${cell.col[1]|0},${cell.col[2]|0})`;
+        ctx.fillText(ch, cell.gx * cellW, cell.gy * cellH);
+      }
+
+      for (const pt of petals) {
+        const fy = ((pt.y + t * 18 + 80) % 150) - 75;
+        const fx = pt.x + Math.sin(t * 1.3 + pt.phase) * 10;
+        const zCam = pt.z + CONFIG.camZ;
+        if (zCam <= 12) continue;
+        const sx = (fx * CONFIG.focal) / zCam + w * 0.5;
+        const sy = (fy * CONFIG.focal) / zCam + h * 0.56;
+        ctx.fillStyle = "rgba(245, 130, 185, 0.85)";
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, 3.2, 2, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      captionEl.textContent = loopP < 0.55
+        ? typeText(CONFIG.opening, loopP / 0.22)
+        : typeText(CONFIG.closing, (loopP - 0.68) / 0.2);
+
+      const scrollIdx = Math.floor(loopP * Math.max(1, rawCode.length - 4));
+      codeEl.textContent = rawCode.slice(scrollIdx, scrollIdx + 14).join("\n");
+
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
